@@ -1,5 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
 from django.core.paginator import Paginator
+from django.views.decorators.http import require_POST
 from .models import Reporte
 from .forms import ReporteForm
 
@@ -24,7 +26,8 @@ def crear_reporte(request):
         form = ReporteForm(request.POST)
 
         if form.is_valid():
-            form.save()
+            reporte = form.save()
+            messages.success(request, f'Reporte {reporte.codigo} creado.')
             return redirect('reportes:lista')
 
     else:
@@ -49,6 +52,7 @@ def editar_reporte(request, pk):
 
         if form.is_valid():
             form.save()
+            messages.success(request, f'Reporte {reporte.codigo} actualizado.')
             return redirect('reportes:lista')
 
     else:
@@ -64,13 +68,10 @@ def editar_reporte(request, pk):
     )
 
 
+@require_POST  # eliminar solo se permite por POST (con CSRF)
 def eliminar_reporte(request, pk):
     reporte = get_object_or_404(Reporte, pk=pk)
-
-    if request.method == 'POST':
-        # llega solo si el usuario pulsó "Aceptar"
-        reporte.delete()
-
+    codigo = reporte.codigo
+    reporte.delete()
+    messages.success(request, f'Reporte {codigo} eliminado.')
     return redirect('reportes:lista')
-
-# Create your views here.

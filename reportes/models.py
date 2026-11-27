@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.core.validators import RegexValidator
 
 
@@ -79,17 +79,26 @@ class Reporte(models.Model):
 
     def save(self, *args, **kwargs):
         # Genera el código la primera vez: prefijo del tipo + consecutivo
-        # (RA-001, RC-002...).
-
-        # Lee el último reporte, le suma 1 y rellena a 3 dígitos.
+        # (RA-001, RC-002...). El consecutivo es global: se toma el mayor
+        # número existente y se le suma 1.
         if not self.codigo:
-            ultimo = Reporte.objects.order_by('-id').first()
-            n = (int(ultimo.codigo.split('-')[1]) + 1) if ultimo else 1
-            self.codigo = f"{self.tipo.prefijo}-{n:03d}"
+            with transaction.atomic():
+                self.codigo = f"{self.tipo.prefijo}-{self._siguiente_consecutivo():03d}"
+                super().save(*args, **kwargs)
+            return
 
         super().save(*args, **kwargs)
 
+    @staticmethod
+    def _siguiente_consecutivo():
+        """Devuelve el siguiente número consecutivo global de reportes."""
+        mayor = 0
+        for codigo in Reporte.objects.values_list('codigo', flat=True):
+            try:
+                mayor = max(mayor, int(codigo.split('-')[1]))
+            except (IndexError, ValueError):
+                continue
+        return mayor + 1
+
     def __str__(self):
         return f"{self.codigo} - {self.tipo.nombre}"
-
-# Create your models here.
